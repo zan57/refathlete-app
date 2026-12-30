@@ -1,0 +1,32 @@
+.web-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px max(14px,env(safe-area-inset-left));background:#e5eee7;color:#235740;font-size:12px;font-weight:650}
+.web-bar button{font-size:12px}
+#mobileGym{border:0;background:transparent;padding:0;box-shadow:none}
+#mobileGym>div{display:grid;gap:12px}
+.gym-summary,.gym-exercise,.gym-preview{background:#fff;border:1px solid #d5e2d8;border-radius:16px;padding:14px}
+.gym-summary,.gym-ex-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gym-summary h2,.gym-ex-head h2{margin:4px 0}
+.gym-skipped{opacity:.65}
+.gym-line{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;align-items:center;margin:5px 0}
+.gym-line input{width:100%;min-width:0;padding:7px 2px;text-align:center;box-sizing:border-box;font-size:16px}
+.gym-line button{padding:8px 2px;min-width:0}
+.gym-label{font-size:11px;color:#51665a;text-align:center}
+.gym-done{background:#e7f3e7;border-radius:8px}
+.gym-check{background:#21714d}
+.gym-timer{position:sticky;bottom:80px;background:#174b3d;color:#fff;padding:12px;border-radius:12px;z-index:4;text-align:center;font-weight:700}
+.gym-preview small{display:block}
+#webConfig{max-width:min(620px,92vw);box-sizing:border-box}
+@media(max-width:700px){
+ main{padding:12px 10px 100px!important;gap:10px!important}
+ section{padding:13px!important;border-radius:14px!important;min-width:0;box-sizing:border-box}
+ #mobileGym{padding:0!important}
+ nav{bottom:max(5px,env(safe-area-inset-bottom))!important;max-width:98vw!important;width:98vw!important;box-sizing:border-box;overflow-x:auto;justify-content:flex-start!important;gap:3px!important;padding:4px!important}
+ nav button{flex:0 0 54px!important;width:54px!important;height:48px!important}
+ .atlas-days{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .atlas-layout,.cols,.fuel-grid{grid-template-columns:1fr!important}
+ .atlas-hero-stats,.atlas-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .studio-hero,.fuel-panel,.gym-exercise,.gym-summary{padding:13px}
+ input,select,textarea{font-size:16px}
+ dialog{max-width:94vw;box-sizing:border-box}
+}
+
+.gym-rest{display:flex;align-items:center;gap:8px;font-size:12px;color:#40584f;margin-top:8px}.gym-rest input{width:75px}
