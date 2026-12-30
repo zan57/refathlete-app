@@ -32,12 +32,12 @@ const AtlasBridge=(()=>{
  async function api(path,method='GET',body=null,raw=false){
   if(!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(cfg.repo||'')||!cfg.token)throw Error('Configura lo scambio in Dati → Mobile.');
   const r=await fetch('https://api.github.com/repos/'+cfg.repo+path,{method,headers:{Authorization:'Bearer '+cfg.token,
-   Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
+   Accept:raw==='object'?'application/vnd.github.object+json':raw?'application/vnd.github.raw+json':'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
    body:body?JSON.stringify(body):undefined,cache:'no-store'});
-  if(!r.ok){const e=Error('GitHub HTTP '+r.status);e.code=r.status;throw e}
-  return raw?new Uint8Array(await r.arrayBuffer()):r.json()
+  if(!r.ok){const e=Error('GitHub '+r.status+({401:': token sbagliato o scaduto',403:': metti Contents su Read and write',404:': controlla il nome del repository e che il token lo includa'}[r.status]||''));e.code=r.status;throw e}
+  return raw===true?new Uint8Array(await r.arrayBuffer()):r.json()
  }
- async function file(n,raw=false){try{const p='/contents/refathlete/'+n;const m=await api(p);return {sha:m.sha,data:raw?await api(p,'GET',null,true):JSON.parse(new TextDecoder().decode(await api(p,'GET',null,true)))}}
+ async function file(n,raw=false){try{const p='/contents/refathlete/'+n;const m=await api(p,'GET',null,'object');return {sha:m.sha,data:raw?await api(p,'GET',null,true):JSON.parse(new TextDecoder().decode(await api(p,'GET',null,true)))}}
   catch(e){if(e.code===404)return {sha:null,data:null};throw e}}
  async function put(n,data,sha){await api('/contents/refathlete/'+n,'PUT',{message:'RefAthlete Mobile',content:b64(utf8.encode(JSON.stringify(data))),...(sha?{sha}:{})})}
  async function sync(){
@@ -96,7 +96,7 @@ const AtlasBridge=(()=>{
   if(update){if(update.clear){cfg={};snap={state:{},plan:[],receipts:{},conflicts:{}};pending=[];conflicts={};rebuild()}
    else {if(cfg.repo&&cfg.repo!==update.repo&&(pending.length||Object.keys(conflicts).length))throw Error('Risolvi prima le modifiche in attesa.');
     if(cfg.repo&&cfg.repo!==update.repo){snap={state:{},plan:[],receipts:{},conflicts:{}};rebuild()}
-    cfg={repo:update.repo.trim(),token:update.token.trim()||cfg.token||''}}
+    cfg={repo:update.repo.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//,'').replace(/\/+$|\.git$/g,''),token:update.token.trim()||cfg.token||''}}
    await persist()
   }
   return {repo:cfg.repo||'',configured:!!cfg.token&&!!cfg.repo,message:msg,pending:pending.length,conflicts:Object.keys(conflicts).length}
