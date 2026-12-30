@@ -134,3 +134,48 @@ const AtlasBridge=(()=>{
 AtlasBridge.ready.then(()=>{const fire=()=>window.dispatchEvent(new Event('pywebviewready'));
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fire,{once:true});else setTimeout(fire,0)
 }).catch(e=>{document.body.textContent='Archivio locale non disponibile: '+e.message});
+
+
+/* Informativa per l'uso personale di RefAthlete Mobile. */
+document.addEventListener('DOMContentLoaded',()=>{
+ const style=document.createElement('style');
+ style.textContent=`
+ .atlas-privacy-footer{margin:18px auto 100px;text-align:center;padding:8px;font:13px -apple-system,BlinkMacSystemFont,sans-serif}
+ .atlas-privacy-footer button,.atlas-privacy-dialog button{cursor:pointer;border:1px solid #cbd9d1;border-radius:10px;padding:8px 13px;background:#edf3ef;color:#19483a;font:inherit}
+ .atlas-privacy-dialog{box-sizing:border-box;width:min(600px,94vw);max-height:86vh;overflow:auto;border:1px solid #cbd9d1;border-radius:18px;background:#fbfdf9;color:#203b30;padding:20px;font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+ .atlas-privacy-dialog::backdrop{background:#152c2480}
+ .atlas-privacy-dialog h2{font-size:24px;margin:0 0 8px}
+ .atlas-privacy-dialog h3{font-size:16px;margin:18px 0 5px}
+ .atlas-privacy-dialog p{margin:5px 0 10px}
+ .atlas-privacy-dialog a{color:#17664f;text-decoration:underline}
+ .atlas-privacy-heading{display:flex;align-items:start;justify-content:space-between;gap:12px}
+ `;
+ document.head.append(style);
+ const footer=document.createElement('footer');footer.className='atlas-privacy-footer';
+ const open=document.createElement('button');open.type='button';open.textContent='Privacy e dati';
+ footer.append(open);document.body.append(footer);
+ const dialog=document.createElement('dialog');dialog.className='atlas-privacy-dialog';
+ dialog.setAttribute('aria-labelledby','atlasPrivacyTitle');
+ dialog.innerHTML=`
+ <div class="atlas-privacy-heading"><h2 id="atlasPrivacyTitle">Privacy e dati</h2><button type="button" id="atlasPrivacyClose">Chiudi</button></div>
+ <p>RefAthlete Mobile è configurata per l’uso personale. La pagina del sito è pubblica. Lo scambio dei dati richiede la configurazione del repository privato.</p>
+ <h3>Dati sul dispositivo</h3>
+ <p>Il browser conserva sul dispositivo la configurazione dello scambio, una copia dei dati dell’app e le modifiche in attesa di sincronizzazione. Per il funzionamento offline può conservare anche file del sito e risorse già utilizzate.</p>
+ <h3>Sincronizzazione</h3>
+ <p>Quando usi lo scambio, l’app comunica con GitHub per leggere e aggiornare i dati nel repository configurato. La copia può includere piano, serie, peso, frequenza cardiaca, sonno, HRV e altri dati di allenamento e recupero presenti nell’app Mac.</p>
+ <p>Il repository privato conserva i dati sui sistemi GitHub. Anche la cronologia dei file può conservarne versioni precedenti. Il sito pubblico e il repository dei dati sono separati.</p>
+ <h3>Servizi esterni</h3>
+ <p>GitHub ospita il sito e gestisce le richieste di sincronizzazione. Le richieste al Coach Gemini, quando avviate e configurate, vengono inoltrate al Mac per l’elaborazione tramite il servizio Google. Il contenuto inviato dipende dalla richiesta e dal contesto selezionato.</p>
+ <p><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Informativa GitHub</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Informativa Google</a></p>
+ <h3>Cookie e memoria locale</h3>
+ <p>Il componente di scambio usa la memoria locale del browser per conservare i dati e il servizio offline. Questi due file non aggiungono cookie pubblicitari o strumenti di analisi del pubblico. Eventuali servizi aggiunti al resto del sito vanno valutati separatamente.</p>
+ <h3>Conservazione e rimozione</h3>
+ <p>I dati locali restano finché il browser o l’utente li rimuove. Per eliminarli puoi usare le impostazioni del browser relative ai dati del sito. Prima sincronizza o esporta le modifiche in attesa, altrimenti potresti perderle.</p>
+ <p>La rimozione dal browser non elimina la copia su GitHub o sul Mac. Per quelle copie gestisci separatamente i dati nei rispettivi servizi e considera la cronologia del repository.</p>
+ <h3>Ambito</h3>
+ <p>Questa informativa descrive l’uso personale previsto. Se l’app viene distribuita ad altre persone o usata per attività professionali, occorre rivalutare le informazioni e gli obblighi applicabili.</p>`;
+ document.body.append(dialog);
+ open.addEventListener('click',()=>dialog.showModal());
+ dialog.querySelector('#atlasPrivacyClose').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>open.focus());
+});
