@@ -8,13 +8,24 @@ const MobileGym=(()=>{
  function prescribed(d){
   const e=AtlasBridge.plan().find(x=>x.date===d);
   if(!e)return [];
-  return (e.blocks||[]).filter(b=>/Palestra|Preparazione forza/i.test(b.n)).flatMap(b=>
+  return (e.blocks||[]).filter(b=>b.n==='Palestra').flatMap(b=>
    (b.e||[]).map(([name,v])=>{
     const item=ExerciseStudio.lookup(name);
     return {id:item?.id||'',name:item?.label||name,planned:true,skipped:false,
      sets:Array.from({length:Math.min(20,Math.max(1,+v.Serie||1))},()=>({id:uid(),reps:+v.Ripetizioni||0,kg:+v.Kg||0,
       seconds:+v.Secondi||0,rest:+v['Recupero (s)']||90,rir:null,done:false,warmup:/Preparazione/.test(b.n)}))}
    }))
+ }
+ function hint(id,target=12,index=null){
+  if(!id)return '';
+  const h=strengthData(),e=h.exercises.find(x=>x.id===id),s=StrengthProgress.suggest(h,id,date,target);
+  if(!s)return '<small>Nessun carico precedente registrato.</small>';
+  const last=(e?.sessions||[]).filter(x=>x.date<date).slice(-3).reverse();
+  const lines=last.map(x=>'<p><b>'+esc(x.date)+'</b> · '+x.count+' serie<br><small>'+
+   x.sets.map(y=>esc(y.kg)+' kg × '+esc(y.reps)+(y.rir==null?'':' · RIR '+esc(y.rir))).join(' / ')+'</small></p>').join('');
+  return '<details class="strength-hint"><summary>Ultime sedute e suggerimento</summary>'+lines+
+   '<p><b>Proposta '+esc(s.sets)+' × '+esc(s.reps)+' a '+esc(s.kg)+' kg</b><br><small>'+esc(s.reason)+'</small></p>'+
+   (index==null?'':'<button class="soft" data-gact="suggest" data-i="'+index+'">Usa proposta sulle serie non svolte</button>')+'</details>'
  }
  function all(){return D.mobileWorkouts||{}}
  function current(){return all()[sid]||null}
@@ -31,7 +42,7 @@ const MobileGym=(()=>{
  function persist(w){
   w.endLocal=stamp(w.date);const workouts={...all(),[sid]:w};
   const rows=[];for(const [id,x] of Object.entries(workouts)){if(x.deleted)continue;
-   for(const e of x.exercises||[]){if(e.skipped)continue;for(const s of e.sets||[])if(s.done)rows.push({
+   for(const e of x.exercises||[]){for(const s of e.sets||[])if(s.done)rows.push({
     title:x.title||'Palestra',start_time:x.startLocal,end_time:x.endLocal,exercise_title:e.name,exercise_id:e.id,
     weight_kg:String(s.kg||0),reps:String(s.reps||0),seconds:s.seconds||0,rir:s.rir??null,
     set_type:s.warmup?'warmup':'normal',mobileSessionId:id,mobileSetId:s.id})}}
@@ -50,10 +61,11 @@ const MobileGym=(()=>{
    <div class="gym-summary"><div><div class="studio-kicker">${w?(w.finished?'Seduta completata':'Seduta in corso'):'Scheda prevista'}</div>
    <h2>${w?'Palestra · '+finished+' serie registrate':p.length?p.length+' esercizi previsti':'Nessuna seduta di forza prevista'}</h2>${hr?.average?`<small>Garmin · FC media ${hr.average} bpm</small>`:''}</div>
    ${!w?`<button data-gact="start">${p.length?'Avvia scheda':'Nuova seduta libera'}</button>`:`<button data-gact="finish">${w.finished?'Riapri':'Completa'}</button>`}</div>
-   ${!w?p.map(e=>`<div class="gym-preview"><b>${esc(e.name)}</b><small>${e.sets.length} serie · ${e.sets[0]?.reps||e.sets[0]?.seconds} ${e.sets[0]?.reps?'rip.':'s'}</small></div>`).join(''):
+   ${!w?p.map(e=>`<div class="gym-preview">${GymMotion.svg(e.id)}<b>${esc(e.name)}</b><small>${e.sets.length} serie · ${e.sets[0]?.reps||e.sets[0]?.seconds} ${e.sets[0]?.reps?'rip.':'s'}</small>${hint(e.id,e.sets[0]?.reps||12)}</div>`).join(''):
     w.exercises.map((e,i)=>`<article class="gym-exercise ${e.skipped?'gym-skipped':''}">
     <div class="gym-ex-head"><div><div class="studio-kicker">${e.planned?'Da scheda':'Aggiunto'} · ${i+1}</div><h2>${esc(e.name)}</h2></div>
     ${e.id?`<button class="soft" data-gact="anim" data-i="${i}">3D</button>`:''}</div>
+    ${hint(e.id,e.sets[0]?.reps||12,i)}
     <div class="gym-table"><div class="gym-line gym-label"><span>Serie</span><span>Kg</span><span>Rep</span><span>Sec</span><span>RIR</span><span>Fatta</span></div>
     ${e.sets.map((s,j)=>`<div class="gym-line ${s.done?'gym-done':''}"><button class="soft" data-gact="warm" data-i="${i}" data-j="${j}" title="Riscaldamento">${s.warmup?'R':j+1}</button>
     ${[['kg',0,500,.5],['reps',0,200,1],['seconds',0,3600,1],['rir',0,10,1]].map(([k,min,max,step])=>
@@ -69,13 +81,13 @@ const MobileGym=(()=>{
    <div id="gymTimer" class="gym-timer" hidden></div>
    <details class="fuel-panel"><summary>Storico palestra</summary>
    ${history.map(([id,x])=>`<button class="food-result" data-gact="history" data-sid="${id}"><span>${x.date} · ${esc(x.title)}</span><small>${x.finished?'Completata':'Aperta'}</small></button>`).join('')||'<p>Nessuna seduta mobile.</p>'}</details>
-   <dialog id="gymPicker" class="studio-dialog"><div id="gymPickContent"></div></dialog>
+   <div id="mobileStrengthBoard"></div><dialog id="gymPicker" class="gym-full"><div id="gymPickContent"></div></dialog>
    <dialog id="gymAnim" class="studio-dialog"><div id="gymAnimContent"></div></dialog>`;
   $('gymDate').onchange=e=>{date=e.target.value||today;sid='';render()};
   root.onclick=click;root.onchange=e=>{const t=e.target,d=t.dataset;if(!d.field&&d.rest==null)return;
    if(!t.reportValidity())return;if(d.rest!=null){change(w=>{for(const s of w.exercises[+d.rest].sets)s.rest=+t.value});return}
    change(w=>{const s=w.exercises[+d.i].sets[+d.j];s[d.field]=t.value===''?null:+t.value})};
-  timer()
+  StrengthUI.mount('mobileStrengthBoard');timer()
  }
  function click(ev){
   const b=ev.target.closest('button[data-gact]');if(!b)return;
@@ -85,6 +97,14 @@ const MobileGym=(()=>{
   if(a==='history'){sid=b.dataset.sid;date=current().date;render();return}
   if(a==='add'||a==='replace'){picker={index:a==='replace'?i:null};pick('');return}
   if(a==='anim'){animate(i);return}
+  if(a==='suggest'){
+   const e=current()?.exercises[i];if(!e||!e.id)return;
+   const proposal=StrengthProgress.suggest(strengthData(),e.id,date,e.sets[0]?.reps||12);if(!proposal)return;
+   change(w=>{const x=w.exercises[i],done=x.sets.filter(s=>s.done||s.warmup);
+    const remaining=Math.max(0,proposal.sets-done.filter(s=>!s.warmup).length);
+    x.sets=[...done,...Array.from({length:remaining},()=>({id:uid(),kg:proposal.kg,reps:proposal.reps,
+     seconds:0,rest:x.sets[0]?.rest||90,rir:null,done:false,warmup:false}))]});return
+  }
   if(a==='remove'&&!confirm('Rimuovere questo esercizio e le sue serie dalla seduta?'))return;
   if(a==='delset'&&!confirm('Rimuovere l’ultima serie?'))return;
   let rest=0;
@@ -114,10 +134,10 @@ const MobileGym=(()=>{
  setInterval(timer,1000);
  function pick(q){
   const d=$('gymPicker'),box=$('gymPickContent');
-  if(!d.open){box.innerHTML='<div class="studio-dialog-head"><h2>Seleziona esercizio</h2><button class="soft" id="pickClose">Chiudi</button></div><input id="gymSearch" type="search" placeholder="Cerca esercizio"><div id="gymHits"></div>';
+  if(!d.open){box.innerHTML='<div class="studio-dialog-head"><h2>Seleziona esercizio</h2><button class="soft" id="pickClose">Chiudi</button></div><input id="gymSearch" type="search" placeholder="Cerca esercizio"><div id="gymHits" class="gym-grid"></div>';
    $('pickClose').onclick=()=>d.close();$('gymSearch').oninput=e=>pick(e.target.value);d.showModal()}
   const words=q.toLowerCase().trim(),hits=ExerciseCatalog.filter(e=>(e.label+' '+e.name+' '+e.muscles.map(m=>m.name).join(' ')).toLowerCase().includes(words)).slice(0,35);
-  $('gymHits').innerHTML=hits.map(e=>`<button class="food-result" data-pick="${e.id}">${esc(e.label)} <small>${esc(e.equipment)}</small></button>`).join('')||'<p>Nessun risultato.</p>';
+  $('gymHits').innerHTML=hits.map(e=>`<button class="gym-card" data-pick="${e.id}">${GymMotion.svg(e.id)}<span><b>${esc(e.label)}</b><br><small>${esc(e.equipment)}</small></span></button>`).join('')||'<p>Nessun risultato.</p>';
   $('gymHits').onclick=ev=>{const b=ev.target.closest('[data-pick]');if(!b)return;const x=catalog(b.dataset.pick);
    change(w=>{const replacement={id:x.id,name:x.label,planned:false,skipped:false,sets:[{id:uid(),kg:0,reps:8,seconds:0,rest:90,rir:null,done:false,warmup:false}]};
     if(picker.index==null)w.exercises.push(replacement);else {const old=w.exercises[picker.index];if(old.sets.some(s=>s.done)){old.skipped=true;w.exercises.splice(picker.index+1,0,replacement)}else w.exercises.splice(picker.index,1,replacement)}});

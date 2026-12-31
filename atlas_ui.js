@@ -198,7 +198,7 @@ const AtlasUI=(()=>{
      ${b.e.map(([n,v])=>`<div class="atlas-ex"><div><b>${esc(n)}</b><small>${esc(describe(n,v))}</small></div>
      ${animId(n)?`<button class="soft" data-anim="${esc(animId(n))}">Tecnica</button>`:''}</div>`).join('')}</div></div>`).join('');
    const hasGym=B.some(isG),hasRun=B.some(b=>!isG(b))&&e.type!=='partita';
-   $('ct').innerHTML=`<h2>Esportazione</h2><p>Salva il file FIT e trasferiscilo all'orologio. I carichi in palestra senza storico vanno scelti sul posto con tecnica stabile.</p>
+   $('ct').innerHTML=`${!e.done?'<p><button class="soft" data-gym-edit>Modifica esercizi palestra</button></p>':''}<h2>Esportazione</h2><p>Salva il file FIT e trasferiscilo all'orologio. I carichi in palestra senza storico vanno scelti sul posto con tecnica stabile.</p>
     ${hasRun&&e.type!=='riposo'?'<button data-watch="0">Esporta corsa</button> ':''}${hasGym?'<button data-watch="1">Esporta palestra</button>':''}`;
    $('cq').innerHTML='';if(!$('ed').open)$('ed').showModal()
  }

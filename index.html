@@ -109,11 +109,13 @@ nav button::after{background:#173932;color:#fff}
 <p>Configura Google AI Studio una volta. La conversazione viene conservata da Google per gli aggiornamenti successivi. Le richieste partono solo quando premi Invia.</p>
 <details id="gsettings"><summary>Impostazioni Gemini</summary>
 <p><label>Chiave API <input id="gkey" type="password" autocomplete="off"></label> <button id="gstore">Salva</button> <button class="soft" id="gclear">Rimuovi chiave</button></p>
-<p><label>Modello <select id="gmodel"><option value="gemini-2.5-flash">gemini-2.5-flash</option></select></label>
-<button class="soft" id="glist">Verifica e cerca modelli</button> <button class="soft" id="greset">Azzera memoria Coach</button></p><small id="gconfig"></small></details>
+<p><label>Modello <select id="gmodel"><option value="gemini-3.8-flash">gemini-3.8-flash</option></select></label>
+<button class="soft" id="glist">Verifica e cerca modelli</button> <button class="soft" id="greset">Azzera memoria Coach</button> <button class="soft" id="gtest">Prova generazione</button></p><small id="gconfig"></small></details>
 <p><select id="rk"><option value="domanda">Domanda al coach</option><option value="piano">Proposta piano</option><option value="seduta">Analisi seduta</option><option value="recupero">Recupero</option><option value="pasti">Stima pasto</option><option value="ricette">Ricette</option><option value="forma">Tecnica da immagine</option></select></p>
 <textarea id="rq" rows="4" style="width:100%" placeholder="Scrivi la richiesta e il contesto utile"></textarea>
 <p><label>Foto facoltativa, fino a 5 MB <input id="gimage" type="file" accept="image/jpeg,image/png,image/webp"></label></p>
+<p><label>Importa risposta Gemini <input type="file" id="gimport" accept=".json,.txt,application/json,text/plain"></label>
+<button class="soft" id="garchive">Apri ultima risposta salvata</button></p>
 <p><label><input id="gauto" type="checkbox" checked> Applica automaticamente le modifiche richieste al piano</label>
 <button class="soft" id="gundoglobal">Annulla ultima modifica</button></p>
 <p><button class="soft" id="gpreview">Anteprima dati locali</button> <button id="gsend">Invia a Gemini</button></p>
@@ -130,7 +132,7 @@ nav button::after{background:#173932;color:#fff}
 <section><h2>Forma, fatica e freschezza</h2><div id="pmc"></div></section>
 <section><h2>Partite e corse, secondo per secondo</h2><table id="fit"></table><small>Alta intensità oltre 14,4 km/h, sprint oltre 19,8 km/h. Efficienza = metri al minuto per battito.</small></section>
 <div class="cols"><section><h2>Intensità, ultimi 28 giorni</h2><div id="zones"></div></section><section><h2>Cosa si muove insieme</h2><div id="rel"></div></section></div>
-<section><h2>Forza e volume</h2><table id="str"></table><div id="vol"></div></section>
+<section><h2>Forza e volume</h2><table id="str"></table><div id="vol"></div><div id="strengthBoard"></div></section>
 <section><h2>Come stai oggi</h2>
 <label>Gambe doloranti (0-10) <input type="number" id="legs" min="0" max="10"></label><label>Stanchezza (0-10) <input type="number" id="tired" min="0" max="10"></label><label>Peso (kg) <input type="number" id="kg" step="0.1"></label><label>Alimentazione <select id="food"><option value="">Non indicato</option><option>Poco</option><option>Normale</option><option>Molto</option></select></label><button id="saveDay">Salva diario</button></section>
 <section><h2>Sedute</h2><p><input type="date" id="nd"> <select id="nt"></select> <label>minuti <input type="number" id="nm"></label><button id="add">Aggiungi a mano</button></p><small>Correggi tipo e fatica (1-10): il carico è fatica × minuti.</small><table id="list"></table></section>
@@ -225,7 +227,7 @@ nav button::after{background:#173932;color:#fff}
  }
  root.FlowPlanner={solve};
 })(globalThis);
-</script><script src="load_readiness.js"></script><script src="flow_planner.js"></script><script src="training_engine.js"></script><script src="atlas_core.js"></script><script src="atlas_ui.js"></script><script src="exercise_catalog.js"></script><script src="studio_ui.js"></script><script src="gym_metrics.js"></script><script src="fit_export.js"></script><script src="web_bridge.js"></script><script src="mobile_gym.js"></script><script src="web_ui.js"></script><script>
+</script><script src="load_readiness.js"></script><script src="flow_planner.js"></script><script src="training_engine.js"></script><script src="atlas_core.js"></script><script src="atlas_ui.js"></script><script src="exercise_catalog.js"></script><script src="studio_ui.js"></script><script src="motion_previews.js"></script><script src="motion_ui.js"></script><script src="strength_progress.js"></script><script src="strength_ui.js"></script><script src="gym_policy.js"></script><script src="gym_editor.js"></script><script src="gym_metrics.js"></script><script src="fit_export.js"></script><script src="web_bridge.js"></script><script src="mobile_gym.js"></script><script src="web_ui.js"></script><script>
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>d.toLocaleDateString('sv'),today=iso(new Date()),ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
 const gap=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5),avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
@@ -237,14 +239,17 @@ const perf={engine:'–',planMs:null,saveMs:null,views:{}};
 function showPerf(){const ms=x=>x==null?'–':Math.round(x)+' ms';
  $('perfPanel').innerHTML='<p>Motore '+esc(perf.engine)+' · piano '+ms(perf.planMs)+' · salvataggio '+ms(perf.saveMs)+'</p>'+
  Object.entries(perf.views).map(([k,v])=>'<small>'+esc(k)+' '+ms(v)+' · </small>').join('')}
-const PLAN_KEYS=new Set(['mobileWorkouts','gemPlan','capacity','diary','garmin','fit','sets','mysets','manual','edits','fixed','match','matches','matchMeta','profile','goalDate']);
+const PLAN_KEYS=new Set(['mobileWorkouts','gymEdits','gemPlan','capacity','diary','garmin','fit','sets','mysets','manual','edits','fixed','match','matches','matchMeta','profile','goalDate']);
 async function save(k,v){return saveMany({[k]:v})}
 async function saveMany(part){
+ const before=Object.fromEntries(Object.keys(part).map(k=>[k,D[k]]));let saved=false;
  Object.assign(D,part);const replan=Object.keys(part).some(k=>PLAN_KEYS.has(k));
  if(replan)invalidate();else {viewRevision++;fitnessCache.clear()}
  const rev=planRevision;if(replan)showBusy(true);
- try{const t=performance.now();await call('save',part);perf.saveMs=performance.now()-t;if(!replan||rev===planRevision&&await requestPlan())render()}
- catch(e){fail(e)}finally{if(replan&&rev===planRevision)showBusy(false)}
+ try{const t=performance.now();await call('save',part);saved=true;perf.saveMs=performance.now()-t;if(!replan||rev===planRevision&&await requestPlan())render()}
+ catch(e){if(!saved){for(const k of Object.keys(part))D[k]=before[k];if(replan)invalidate()}
+ fail(e);return saved}finally{if(replan&&rev===planRevision)showBusy(false);else if(replan)showBusy(false)}
+ return true
 }
 function find(o,k){if(!o||typeof o!='object')return;if(typeof o[k]=='number')return o[k];for(const v of Object.values(o)){const r=find(v,k);if(r!=null)return r}}
 function parseCSV(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'){r.push(f.replace(/\r$/,''));R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}const h=R.shift();return R.filter(x=>x.length==h.length).map(x=>Object.fromEntries(h.map((k,i)=>[k,x[i]])))}
@@ -333,7 +338,7 @@ function phase(d){if(!D.goalDate||D.goalDate<d)return PH.none;const w=gap(d,D.go
 // The planning search runs off the UI thread when Web Workers are available.
 const FlowPlanner=new Function($('flowSource').textContent+';return globalThis.FlowPlanner')();
 let planRevision=0,activeJob=null,planReady=false,workerFallback=null;
-function invalidate(){planRevision++;viewRevision++;CACHE=null;planReady=false;sessionCache=null;statusCache=null;loadCache=null;readyHistory=null;setsCache=null;lastSetCache=null;fitnessCache.clear();
+function invalidate(){planRevision++;viewRevision++;CACHE=null;planReady=false;sessionCache=null;statusCache=null;loadCache=null;readyHistory=null;setsCache=null;lastSetCache=null;strengthCache=null;fitnessCache.clear();
  if(activeJob){activeJob.cancel();activeJob=null}}
 function eventsFor(date){
  const matches=[...new Set([D.match,...list(D.matches)].filter(d=>d===date))].map(()=>({type:'partita',min:D.matchMeta?.[date]?.min||90,importance:D.matchMeta?.[date]?.importance??1}));
@@ -364,11 +369,15 @@ function plannerInput(S,level){
   return {date,type:v.find(x=>HARD.includes(x.type))?.type||v[0]?.type||'riposo',gym:v.find(x=>x.type==='gambe')?'gambe':'',load:v.reduce((a,x)=>a+x.load,0),committed:true}});
  const templates={};atlasRecipes=new Map();
  const weights=Object.fromEntries(Object.entries(lastSets()).map(([n,v])=>[n,v.Kg||0]));
+ const strength=strengthData(),suggestions=Object.fromEntries(strength.exercises.map(e=>[e.id,StrengthProgress.suggest(strength,e.id,'',12)]));
  const exposure={};for(const x of S)if(x.date<today&&x.date>=ago(28))exposure[x.type]=(exposure[x.type]||0)+1;
  for(const [dayIndex,date] of dates.entries())for(const type of ['riposo','recupero','attivazione','facile','soglia','intervalli','sprint','gambe','alta','partita'])
   for(const gym of ['','alta','gambe'])for(const dose of [0,1]){
    if(dose&&['riposo','recupero','attivazione','partita'].includes(type))continue;
-   const key=type+'/'+gym+'@'+date+(dose?'~1':''),r=AtlasCore.make(type,gym,date,{...o,short:!!dose,limited:STARTER,weights,level,progress:dayIndex>=7&&(exposure[type]||0)>=2,phase:Object.entries(PH).find(([,v])=>v===phase(date))?.[0]||'none'});
+   const key=type+'/'+gym+'@'+date+(dose?'~1':''),r=AtlasCore.make(type,gym,date,{...o,short:!!dose,limited:STARTER,weights,suggestions,level,
+    gymExercises:D.gymEdits?.[date]&&((type===D.gymEdits[date].type&&gym===(D.gymEdits[date].gym||''))||
+      (['gambe','alta'].includes(type)&&type===D.gymEdits[date].group&&!gym))?D.gymEdits[date].exercises:undefined,
+    progress:dayIndex>=7&&(exposure[type]||0)>=2,phase:Object.entries(PH).find(([,v])=>v===phase(date))?.[0]||'none'});
    atlasRecipes.set(key,r);
    const main=r.blocks.filter(b=>b.n==='Parte principale'||b.n==='Palestra');
    const hasGym=['gambe','alta'].includes(type),g=r.blocks.filter(b=>['Preparazione forza','Palestra'].includes(b.n));
@@ -391,8 +400,22 @@ function plannerInput(S,level){
    fixed={type:first.type,gym:g?.type||'',min:items.reduce((a,x)=>a+x.min,0),load:items.reduce((a,x)=>a+x.load,0),
     importance:Math.max(...items.map(x=>x.importance??1)),done:remaining.length===0&&done.length>0}
   }
+  const manual=D.gymEdits?.[date];
+  if(manual){
+   const key=manual.type+'/'+(manual.gym||'')+'@'+date,tpl=templates[key];
+   if(tpl&&!fixed)fixed={type:manual.type,gym:manual.gym||'',dose:0,min:tpl.min,load:tpl.load};
+   else if(fixed&&manual.exercises?.length&&events.some(x=>['gambe','alta'].includes(x.type))){
+    const ev=events.find(x=>['gambe','alta'].includes(x.type)),b=GymPolicy.blocks(manual.group,{gymExercises:manual.exercises});
+    fixed.min+=Math.ceil(AtlasCore.total(b)/60)-(ev.min||PL[ev.type][2]);
+    fixed.load+=AtlasCore.load(b)-Math.round((ev.min||PL[ev.type][2])*(AtlasCore.sessionRpe[ev.type]||4));
+   }
+   else if(fixed&&manual.exercises?.length&&!['gambe','alta'].includes(fixed.type)&&!fixed.gym){
+    const g=templates[manual.group+'/@'+date];
+    if(g){fixed.gym=manual.group;fixed.min+=g.min;fixed.load+=g.load}
+   }
+  }
   const ai=D.gemPlan?.[date];
-  if(!fixed&&ai&&['riposo','recupero','attivazione','facile','soglia','intervalli','sprint','gambe','alta'].includes(ai.type)){
+  if(!fixed&&!manual&&ai&&['riposo','recupero','attivazione','facile','soglia','intervalli','sprint','gambe','alta'].includes(ai.type)){
    const gym=ai.gym||'',dose=ai.dose===1?1:0,tpl=templates[ai.type+'/'+gym+'@'+date+(dose?'~1':'')];
    if(tpl&&(!D.diary?.[today]?.pain?.length||!['soglia','intervalli','sprint','gambe','alta'].includes(ai.type)&&!gym))
     fixed={type:ai.type,gym,dose,min:tpl.min,load:tpl.load};
@@ -430,6 +453,9 @@ function computePlanWorker(input){
 async function requestPlan(){
  const rev=planRevision,S=sessions(),input=plannerInput(S,status(S).level);
  const result=await computePlan(input);if(!result||rev!==planRevision)return false;
+ for(const e of result)if(D.gymEdits?.[e.date]&&!eventsFor(e.date).length&&!e.done){
+  e.locked=false;e.committed=false;e.gymEdited=true
+ }
  for(const e of result)if(D.gemPlan?.[e.date]&&!eventsFor(e.date).length&&!e.done){
   e.locked=false;e.committed=false;e.ai=true
  }
@@ -475,6 +501,10 @@ function deep(S){const g=D.garmin||{},P=pmc(S),p=P.at(-1),note=t=>`<small>${t}</
  $('str').innerHTML=Object.entries(ex).map(([k,m])=>{const d=Object.keys(m).sort(),a=m[d[0]],b=m[d.at(-1)];return`<tr><td>${esc(k)}</td><td>massimale stimato ${b.toFixed(0)} kg</td><td>${d.length>1?diff(a,b)+'% da '+d[0]+(d.length>2&&b<=Math.max(...d.slice(0,-2).map(x=>m[x]))?', fermo da 2 sedute':''):'1 seduta'}</td></tr>`}).join('');
  $('vol').innerHTML='Serie negli ultimi 7 giorni: '+(Object.entries(vol).map(([k,v])=>k+' '+v).join(', ')||'nessuna')}
 let setsCache=null,lastSetCache=null;const allSets=()=>setsCache??=[...(D.sets||[]),...(D.mysets||[])];
+let strengthCache=null;
+function strengthData(){return strengthCache??=StrengthProgress.build(allSets(),n=>ExerciseStudio.lookup(n),
+ s=>{if(/^\d{4}-\d{2}-\d{2}T/.test(s))return s.slice(0,10);try{return iso(when(s))}catch{return ''}})}
+
 const FONT=['ehjlphe','4c4444e','eh1248v','v24 21he','26aiv22','vgu11he','68guhhe','v124888','ehhehhe','ehhf12c'].map(x=>x.replace(' ',''));
 function dots(n){return `<div class="dots"><svg viewBox="0 0 ${String(n).length*30} 42">${[...String(n)].map((c,i)=>FONT[c]?[...FONT[c]].map((r,y)=>[0,1,2,3,4].map(x=>`<circle cx="${i*30+x*5+3}" cy="${y*6+3}" r="2.3" fill="${parseInt(r,32)>>(4-x)&1?'#fff':'#ffffff1a'}"/>`).join('')).join(''):'').join('')}</svg></div>`}
 const gv=(box,d,k)=>find(D.garmin?.[box]?.[d],k);
@@ -685,6 +715,13 @@ function dayRecipe(e){return atlasRecipes.get(e.type+'/'+(e.gym||'')+'@'+e.date+
 function dayBlocks(e){
  if(!e.locked&&!e.done){const r=dayRecipe(e);if(r)return r.blocks}
  const events=eventsFor(e.date);
+ if(events.length&&D.gymEdits?.[e.date]?.exercises?.length){
+  const m=D.gymEdits[e.date],g=GymPolicy.blocks(m.group,{gymExercises:m.exercises});
+  if(events.some(x=>['gambe','alta'].includes(x.type))){
+   let used=false;return events.flatMap(ev=>{if(!used&&['gambe','alta'].includes(ev.type)){used=true;return g}return fixedBlocks(ev)})
+  }
+  return [...events.flatMap(ev=>fixedBlocks(ev)),...g];
+ }
  if(events.length)return events.flatMap((ev,i)=>fixedBlocks(ev).map(b=>({...b,n:events.length>1?b.n+' · '+(PL[ev.type]?.[0]||ev.type):b.n})));
  if(e.done)return [];
  const c={};
@@ -793,7 +830,7 @@ function render(){
  if(['Fuel','Corpo','Training'].includes(CURRENT))horizon(S,st);
  if(CURRENT==='Coach')extra(S,st);
  if(CURRENT==='Fuel')FuelStudio.render(S);
- if(CURRENT==='Training')GymMetrics.render(D);
+ if(CURRENT==='Training'){GymMetrics.render(D);StrengthUI.mount('strengthBoard')}
  if(CURRENT==='Libreria')ExerciseStudio.render();
  if(CURRENT==='Palestra')MobileGym.render();
  const j=(D.diary||{})[today]||{};if(CURRENT==='Oggi'||CURRENT==='Corpo')for(const k of ['legs','tired','kg','food'])$(k).value=j[k]??'';
@@ -910,6 +947,29 @@ $('glist').onclick=async()=>{try{await coachConfig({key:$('gkey').value,model:$(
  if(r.models.includes(selected))$('gmodel').value=selected;}
  $('gconfig').textContent=r.models.length?'Connessione riuscita. Modelli disponibili: '+r.models.length:'Nessun modello generativo trovato.'}
  catch(e){$('gconfig').textContent=e.message}};
+$('gmodel').onchange=()=>coachConfig({model:$('gmodel').value}).catch(e=>$('gconfig').textContent=e.message);
+function showArchivedGemini(entry){
+ const r=entry.response;$('gresult').textContent='Risposta archiviata · '+entry.date+'\n'+r.message+
+  (list(r.insights).length?'\n'+r.insights.join('\n'):'');
+ coachActions(r,'import')
+}
+$('gimport').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{if(f.size>5000000)throw Error('File troppo grande.');
+  const entry=await call('gemini_import',await f.text());showArchivedGemini(entry)}
+ catch(err){$('gresult').textContent=err.message}finally{e.target.value=''}};
+$('garchive').onclick=async()=>{try{const a=await call('gemini_archive');
+ if(!a.entries.length){$('gresult').textContent='Nessuna risposta archiviata.';return}
+ showArchivedGemini(a.entries[0])}catch(e){$('gresult').textContent=e.message}};
+function watchGemini(element){
+ if(globalThis.ATLAS_WEB)return ()=>{};
+ const timer=setInterval(async()=>{try{const p=await call('gemini_progress');
+  if(p.step)element.textContent=p.step+' · '+p.seconds+' s'}catch{}},1200);
+ return ()=>clearInterval(timer)
+}
+$('gtest').onclick=async()=>{const b=$('gtest');b.disabled=true;$('gconfig').textContent='Prova in corso, senza dati personali…';const stop=watchGemini($('gconfig'));
+ try{await coachConfig({model:$('gmodel').value});const r=await call('gemini_test',$('gmodel').value);
+ $('gconfig').textContent='Generazione riuscita · '+r.transport}
+ catch(e){$('gconfig').textContent=e.message}finally{stop();b.disabled=false}};
 $('greset').onclick=async()=>{if(!confirm('Azzero il collegamento alla conversazione Gemini? La prossima richiesta reinvierà le ultime 30 sedute.'))return;
  try{await call('gemini_reset');$('gconfig').textContent='Memoria locale azzerata.'}catch(e){$('gconfig').textContent=e.message}};
 const gemContext=()=>{const S=sessions(),task=$('rk').value,base={sedute:S.slice(0,30).map(({id,date,type,min,rpe,load})=>({id,date,type,min,rpe,load})),
@@ -917,7 +977,7 @@ const gemContext=()=>{const S=sessions(),task=$('rk').value,base={sedute:S.slice
  obiettivoData:D.goalDate,partite:[D.match,...list(D.matches)].filter(Boolean),stato:status(S).why};
  if(['piano','recupero','domanda','seduta'].includes(task))Object.assign(base,{
 
-  piano:planner(S,status(S).level).map(({date,type,gym,min,load,locked})=>({date,type,gym,min,load,locked})),
+
   diario:Object.fromEntries(Object.entries(D.diary||{}).filter(([d])=>gap(d,today)>=0&&gap(d,today)<=14)),
   recupero:Object.fromEntries(['hrv','sleep','daily'].map(k=>[k,Object.keys(D.garmin?.[k]||{}).sort().slice(-14).map(d=>({d,
    valore:k=='hrv'?gv(k,d,'lastNightAvg'):k=='sleep'?gv(k,d,'sleepTimeSeconds'):gv(k,d,'restingHeartRate')}))])),
@@ -943,7 +1003,7 @@ function coachActions(r,task){const box=$('gactions');box.innerHTML='';
     next[p.date]={type:p.type,gym,dose};n++
    }
    if(!n){$('gresult').textContent+='\nNessuna modifica applicabile.';return}
-   await saveMany({gemPlan:next,gemPlanBackup:{...(D.gemPlan||{})}});
+   if(!await saveMany({gemPlan:next,gemPlanBackup:{...(D.gemPlan||{})}})){$('gresult').textContent+='\nSalvataggio non riuscito.';return}
    $('gresult').textContent+='\nModifiche applicate: '+n+(skip?' · ignorate: '+skip:'');
    $('gapply').disabled=true;
   };
@@ -965,11 +1025,11 @@ async function undoGemPlan(){
 }
 function plusDate(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return iso(x)}
 $('gsend').onclick=async()=>{const b=$('gsend'),task=$('rk').value,q=$('rq').value.trim(),context=gemContext();
- b.disabled=true;$('gactions').innerHTML='';$('gresult').textContent='Richiesta a Gemini in corso…';
+ b.disabled=true;$('gactions').innerHTML='';$('gresult').textContent='Richiesta a Gemini in corso…';const stop=watchGemini($('gresult'));
  try{const image=await readCoachImage(),r=await call('gemini',task,q,context,image);
- $('gresult').textContent=r.message+(list(r.insights).length?'\n'+r.insights.join('\n'):'');
+ $('gresult').textContent=(r._archive_warning?r._archive_warning+'\n':'')+(r._transport?'['+r._transport+']\n':'')+r.message+(list(r.insights).length?'\n'+r.insights.join('\n'):'');
  await save('chat',[...list(D.chat),{who:'io',date:today,text:q},{who:'coach',date:today,text:r.message}]);coachActions(r,task)}
- catch(e){$('gresult').textContent=e.message}finally{b.disabled=false}};
+ catch(e){$('gresult').textContent=e.message}finally{stop();b.disabled=false}};
 $('ex').innerHTML=EX.filter(x=>x[1]==='S').map(x=>'<option>'+esc(x[0])+'</option>').join('');
 eventFields();$('nt').innerHTML=opts('partita');$('nd').value=today;addEventListener('pywebviewready',()=>refresh().catch(fail));
 if(!globalThis.ATLAS_WEB)setInterval(async()=>{try{const d=await call('data');if(JSON.stringify(d)!==JSON.stringify(D))await refresh()}catch{}},180000);

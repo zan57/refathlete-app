@@ -14,7 +14,7 @@ const AtlasBridge=(()=>{
  const persist=()=>{const v=clone({cfg,snap,pending,conflicts});saveChain=saveChain.then(()=>set('state',v));return saveChain};
  function rows(workouts){
   const out=[];for(const [sid,w] of Object.entries(workouts||{})){if(w.deleted)continue;
-   for(const e of w.exercises||[]){if(e.skipped)continue;
+   for(const e of w.exercises||[]){
     for(const s of e.sets||[]){if(!s.done)continue;out.push({title:w.title||'Palestra',start_time:w.startLocal,end_time:w.endLocal||w.startLocal,
      exercise_title:e.name,exercise_id:e.id,weight_kg:String(s.kg||0),reps:String(s.reps||0),seconds:s.seconds||0,rir:s.rir??null,
      set_type:s.warmup?'warmup':'normal',finishedAt:s.finishedAt,estimatedStart:s.estimatedStart,mobileSessionId:sid,mobileSetId:s.id})}
@@ -122,7 +122,15 @@ const AtlasBridge=(()=>{
   export:exportFile,workout:async(name,kind,steps)=>{const bytes=atlasFitWorkout(name,kind,steps);
    download(name.replace(/ /g,'_')+'.fit',bytes,'application/octet-stream');return {ok:1}},
   gemini_settings:async()=>({configured:!!snap.features?.gemini,model:'Gemini sul Mac'}),gemini_models:async()=>({error:'Configura Gemini sul Mac.'}),
-  gemini:async(...args)=>remote('gemini',args),gemini_reset:async()=>remote('gemini_reset'),
+  gemini:async(...args)=>{const r=await remote('gemini',args);if(!r?.error){const a=await get('coachArchive')||[];
+   await set('coachArchive',[{date:new Date().toISOString(),response:r,source:'Gemini'},...a].slice(0,50))}return r},
+  gemini_reset:async()=>remote('gemini_reset'),
+  gemini_archive:async()=>({entries:await get('coachArchive')||[]}),
+  gemini_import:async text=>{let r=JSON.parse(text);if(r.steps)r=JSON.parse(r.steps.filter(s=>s.type==='model_output').flatMap(s=>s.content||[]).filter(c=>c.type==='text').map(c=>c.text).join(''));
+   if(typeof r.message!=='string')throw Error('Risposta non valida.');
+   for(const k of ['plan','meals','recipes','insights']){if(r[k]==null)r[k]=[];if(!Array.isArray(r[k]))throw Error('Formato non valido.')}
+   const e={date:new Date().toISOString(),response:r,source:'Importazione locale'},a=await get('coachArchive')||[];
+   await set('coachArchive',[e,...a].slice(0,50));return e},
   sync:async()=>{try{return await remote('sync')}catch(e){return {errors:[e.message]}}},
   analysis:async()=>{try{return await remote('analysis')}catch(e){return {errors:[e.message],count:0}}},stop:async()=>({}),status:async()=>({step:'',done:0,total:0}),
   key:async()=>({error:'Configura Garmin sul Mac.'}),notify:async()=>({}),

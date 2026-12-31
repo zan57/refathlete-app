@@ -165,3 +165,15 @@ main{padding-bottom:105px}
  nav button{flex:0 0 58px;width:58px;height:51px;padding:4px}
  nav button:hover{transform:none}
 }
+/* Strength history and motion previews */
+.motion-preview{display:block;width:76px;height:60px;flex:none}
+.strength-board{margin-top:22px;border-top:1px solid #d5e2d8;padding-top:16px}
+.strength-controls,.strength-stats{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:12px 0}
+.strength-controls label{display:grid;gap:4px;font-size:13px}
+.strength-stats span{background:#e8f2ea;border-radius:12px;padding:10px 14px}
+.strength-stats b{display:block;font-size:20px}
+.strength-history{max-height:300px;overflow:auto}
+.strength-history p,.strength-hint{border-bottom:1px solid #d5e2d8;padding:8px 0}
+.strength-hint summary{cursor:pointer;color:#19654f;font-weight:600}
+.gym-preview>.motion-preview{float:left;margin-right:10px}
+.gym-card .motion-preview,.gym-row .motion-preview{width:76px;min-width:60px;height:60px}

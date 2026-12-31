@@ -34,7 +34,7 @@ const ExerciseStudio=(()=>{
    words.every(w=>norm(e.label+' '+e.name+' '+e.muscles.map(m=>m.name).join(' ')+' '+e.equipment).includes(w)));
   const pages=Math.max(1,Math.ceil(hits.length/per));page=Math.min(page,pages-1);
   $('libResults').innerHTML=`<p class="studio-muted">${hits.length} risultati · pagina ${page+1} di ${pages}</p>
-   <div class="studio-grid">${hits.slice(page*per,(page+1)*per).map(e=>`<button class="studio-card" data-lib-id="${e.id}"><span class="studio-tag">${esc(e.equipment)}</span><b>${esc(e.label)}</b><small>${esc(e.muscles.slice(0,3).map(m=>m.name).join(' · '))}</small><span class="studio-card-link">Apri animazione →</span></button>`).join('')||'<p>Nessun risultato. Prova un altro filtro.</p>'}</div>
+   <div class="studio-grid">${hits.slice(page*per,(page+1)*per).map(e=>`<button class="studio-card" data-lib-id="${e.id}">${GymMotion.svg(e.id)}<span class="studio-tag">${esc(e.equipment)}</span><b>${esc(e.label)}</b><small>${esc(e.muscles.slice(0,3).map(m=>m.name).join(' · '))}</small><span class="studio-card-link">Apri animazione →</span></button>`).join('')||'<p>Nessun risultato. Prova un altro filtro.</p>'}</div>
    <div class="studio-actions"><button class="soft" data-lib-page="${page-1}" ${page===0?'disabled':''}>Precedente</button><button class="soft" data-lib-page="${page+1}" ${page>=pages-1?'disabled':''}>Successiva</button></div>`
  }
  function open(id){

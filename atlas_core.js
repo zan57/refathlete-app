@@ -19,7 +19,7 @@
  function seconds([n,v]){
   const s=v.Serie||1;
   if(v.Minuti!=null)return s*v.Minuti*60+Math.max(0,s-1)*120;
-  if(v.Ripetizioni!=null)return s*v.Ripetizioni*4+Math.max(0,s-1)*(v['Recupero (s)']??90);
+  if(v.Ripetizioni!=null)return s*v.Ripetizioni*4+Math.max(0,s-1)*(v['Recupero (s)']??90)+(v['Cambio (s)']||0);
   if(v.Secondi!=null)return s*v.Secondi+Math.max(0,s-1)*(v['Recupero (s)']??45);
   const r=v.Ripetute||1,w=v['Forte (s)']??((v.Metri||0)/(/Sprint/.test(n)?7:/Navette/.test(n)?5:5.5)),p=v['Piano (s)']??v['Recupero (s)']??30;
   return s*(r*w+Math.max(0,r-1)*p)+Math.max(0,s-1)*(v['Pausa serie (s)']??180);
@@ -38,19 +38,7 @@
   const progress=ctx.progress&&ctx.level===0&&!limited&&phase!=='taper';
   const weights=ctx.weights||{},kg=n=>Math.max(0,Math.round((+weights[n]||0)*.9*2)/2);
   const strength=n=>n==='gambe'||n==='alta';
-  function lift(t){
-   const names=t==='gambe'?['Squat','Stacco rumeno','Nordic curl','Polpacci']:['Panca','Rematore','Lat machine','Plank'];
-   const warm=[T('Mobilità',240)];
-   let main=names.map((n,i)=>n==='Plank'?['Plank',{Serie:2,Secondi:30,'Recupero (s)':45}]:S(n,limited||short||phase==='taper'?2:3,[6,8,5,12][i],n==='Nordic curl'?0:kg(n)));
-   if(short)main=main.slice(0,3);
-   const max=gymCap*60;
-   while(total([part('',[...warm,...main])])>max&&main.length>1)main.pop();
-   if(total([part('',[...warm,...main])])>max) return [];
-   const first=main[0];
-   if(first?.[1]?.Ripetizioni!=null)warm.push(S(first[0],1,8,Math.round((first[1].Kg||0)*.5*2)/2));
-   if(total([part('',[...warm,...main])])>max)return [];
-   return [part('Preparazione forza',warm),part('Palestra',main)];
-  }
+  function lift(t){return GymPolicy.blocks(t,{...ctx,max:cap,gymMax:gymCap})}
   let B=[];
   if(strength(type))B=lift(type);
   else if(type==='riposo'||type==='partita')B=[part('Parte principale',[])];
@@ -114,6 +102,7 @@
      if(s<sets-1)add('Pausa tra serie','time',v['Pausa serie (s)']??180,1);
     }
    }
+   if(v['Cambio (s)']>0)add('Cambio macchina','time',v['Cambio (s)'],1);
   }
   return out;
  }
