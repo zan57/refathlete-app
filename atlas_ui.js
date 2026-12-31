@@ -7,7 +7,7 @@ const AtlasUI=(()=>{
  const name=e=>AtlasCore.goals[e.type]?.[0]||PL[e.type]?.[0]||e.type;
  const color=t=>({riposo:'#a0aaa6',recupero:'#75a994',attivazione:'#bd9a42',facile:'#24896d',soglia:'#b67833',intervalli:'#c45c49',sprint:'#a94b7a',gambe:'#657a46',alta:'#398b91',partita:'#314d68'}[t]||'#657a46');
  const rec=e=>!e.locked&&!e.done&&dayRecipe(e)||{focus:AtlasCore.goals[e.type]?.slice(2)||[0,0,0],goal:'Impegno registrato nel calendario'};
- const kind=e=>e.locked?'Impegno fisso':e.done?'Svolta':'Proposta';
+ const kind=e=>e.locked?'Impegno fisso':e.done?'Svolta':e.ai?'Coach Gemini':'Proposta';
  const fmt=v=>Math.round(v).toLocaleString('it');
  function series(E,S){
   const init=pmc(S.filter(x=>x.date<today)).at(-1)||{c:0,a:0};

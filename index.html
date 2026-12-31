@@ -106,15 +106,17 @@ nav button::after{background:#173932;color:#fff}
 <dialog id="ed"><div id="anim"></div><div id="eh"></div><div id="eb"></div><div class="blk" style="border-left-color:#e0a100;display:block"><h2>Conseguenze delle tue scelte</h2><div id="ct"></div><div id="cq"></div></div></dialog>
 <section id="al"></section>
 <section id="ck"><h2>Coach Gemini</h2>
-<p>Configura Google AI Studio una volta. Le richieste partono solo quando premi Invia.</p>
+<p>Configura Google AI Studio una volta. La conversazione viene conservata da Google per gli aggiornamenti successivi. Le richieste partono solo quando premi Invia.</p>
 <details id="gsettings"><summary>Impostazioni Gemini</summary>
 <p><label>Chiave API <input id="gkey" type="password" autocomplete="off"></label> <button id="gstore">Salva</button> <button class="soft" id="gclear">Rimuovi chiave</button></p>
 <p><label>Modello <select id="gmodel"><option value="gemini-2.5-flash">gemini-2.5-flash</option></select></label>
-<button class="soft" id="glist">Verifica e cerca modelli</button></p><small id="gconfig"></small></details>
+<button class="soft" id="glist">Verifica e cerca modelli</button> <button class="soft" id="greset">Azzera memoria Coach</button></p><small id="gconfig"></small></details>
 <p><select id="rk"><option value="domanda">Domanda al coach</option><option value="piano">Proposta piano</option><option value="seduta">Analisi seduta</option><option value="recupero">Recupero</option><option value="pasti">Stima pasto</option><option value="ricette">Ricette</option><option value="forma">Tecnica da immagine</option></select></p>
 <textarea id="rq" rows="4" style="width:100%" placeholder="Scrivi la richiesta e il contesto utile"></textarea>
 <p><label>Foto facoltativa, fino a 5 MB <input id="gimage" type="file" accept="image/jpeg,image/png,image/webp"></label></p>
-<p><button class="soft" id="gpreview">Anteprima dati</button> <button id="gsend">Invia a Gemini</button></p>
+<p><label><input id="gauto" type="checkbox" checked> Applica automaticamente le modifiche richieste al piano</label>
+<button class="soft" id="gundoglobal">Annulla ultima modifica</button></p>
+<p><button class="soft" id="gpreview">Anteprima dati locali</button> <button id="gsend">Invia a Gemini</button></p>
 <details><summary>Dati da inviare</summary><pre id="gcontext" style="white-space:pre-wrap;max-height:300px;overflow:auto"></pre></details>
 <div id="gresult" style="white-space:pre-wrap"></div><div id="gactions"></div></section>
 <section class="half" id="cc"><h2>Conversazione e analisi</h2><div id="chat" style="max-height:420px;overflow:auto"></div></section>
@@ -235,7 +237,7 @@ const perf={engine:'–',planMs:null,saveMs:null,views:{}};
 function showPerf(){const ms=x=>x==null?'–':Math.round(x)+' ms';
  $('perfPanel').innerHTML='<p>Motore '+esc(perf.engine)+' · piano '+ms(perf.planMs)+' · salvataggio '+ms(perf.saveMs)+'</p>'+
  Object.entries(perf.views).map(([k,v])=>'<small>'+esc(k)+' '+ms(v)+' · </small>').join('')}
-const PLAN_KEYS=new Set(['mobileWorkouts','capacity','diary','garmin','fit','sets','mysets','manual','edits','fixed','match','matches','matchMeta','profile','goalDate']);
+const PLAN_KEYS=new Set(['mobileWorkouts','gemPlan','capacity','diary','garmin','fit','sets','mysets','manual','edits','fixed','match','matches','matchMeta','profile','goalDate']);
 async function save(k,v){return saveMany({[k]:v})}
 async function saveMany(part){
  Object.assign(D,part);const replan=Object.keys(part).some(k=>PLAN_KEYS.has(k));
@@ -389,6 +391,12 @@ function plannerInput(S,level){
    fixed={type:first.type,gym:g?.type||'',min:items.reduce((a,x)=>a+x.min,0),load:items.reduce((a,x)=>a+x.load,0),
     importance:Math.max(...items.map(x=>x.importance??1)),done:remaining.length===0&&done.length>0}
   }
+  const ai=D.gemPlan?.[date];
+  if(!fixed&&ai&&['riposo','recupero','attivazione','facile','soglia','intervalli','sprint','gambe','alta'].includes(ai.type)){
+   const gym=ai.gym||'',dose=ai.dose===1?1:0,tpl=templates[ai.type+'/'+gym+'@'+date+(dose?'~1':'')];
+   if(tpl&&(!D.diary?.[today]?.pain?.length||!['soglia','intervalli','sprint','gambe','alta'].includes(ai.type)&&!gym))
+    fixed={type:ai.type,gym,dose,min:tpl.min,load:tpl.load};
+  }
   return {dow:new Date(date+'T12:00:00').getDay(),fixed,phase:Object.entries(PH).find(([,v])=>v===phase(date))?.[0]||'none'}
  });
  return {dates,days,templates,history,options:o,initial:{c:P.c,a:P.a},level,pain:!!D.diary?.[today]?.pain?.length,
@@ -422,6 +430,9 @@ function computePlanWorker(input){
 async function requestPlan(){
  const rev=planRevision,S=sessions(),input=plannerInput(S,status(S).level);
  const result=await computePlan(input);if(!result||rev!==planRevision)return false;
+ for(const e of result)if(D.gemPlan?.[e.date]&&!eventsFor(e.date).length&&!e.done){
+  e.locked=false;e.committed=false;e.ai=true
+ }
  CACHE=result;CACHE.need=input.baseline*2;CACHE.got=result.reduce((a,x)=>a+x.load,0);planReady=true;
  if(!globalThis.ATLAS_WEB)call('publish_plan',result.map(e=>({...e,blocks:dayBlocks(e)}))).catch(()=>{});
  return true
@@ -899,10 +910,13 @@ $('glist').onclick=async()=>{try{await coachConfig({key:$('gkey').value,model:$(
  if(r.models.includes(selected))$('gmodel').value=selected;}
  $('gconfig').textContent=r.models.length?'Connessione riuscita. Modelli disponibili: '+r.models.length:'Nessun modello generativo trovato.'}
  catch(e){$('gconfig').textContent=e.message}};
-const gemContext=()=>{const S=sessions(),task=$('rk').value,base={oggi:today,profilo:D.profile,obiettivi:D.goals,
+$('greset').onclick=async()=>{if(!confirm('Azzero il collegamento alla conversazione Gemini? La prossima richiesta reinvierà le ultime 30 sedute.'))return;
+ try{await call('gemini_reset');$('gconfig').textContent='Memoria locale azzerata.'}catch(e){$('gconfig').textContent=e.message}};
+const gemContext=()=>{const S=sessions(),task=$('rk').value,base={sedute:S.slice(0,30).map(({id,date,type,min,rpe,load})=>({id,date,type,min,rpe,load})),
+ piano:planner(S,status(S).level).map(({date,type,gym,dose,min,load,locked,done})=>({date,type,gym,dose,min,load,locked,done})),oggi:today,profilo:D.profile,obiettivi:D.goals,
  obiettivoData:D.goalDate,partite:[D.match,...list(D.matches)].filter(Boolean),stato:status(S).why};
  if(['piano','recupero','domanda','seduta'].includes(task))Object.assign(base,{
-  sedute:S.slice(0,30).map(({date,type,min,rpe,load})=>({date,type,min,rpe,load})),
+
   piano:planner(S,status(S).level).map(({date,type,gym,min,load,locked})=>({date,type,gym,min,load,locked})),
   diario:Object.fromEntries(Object.entries(D.diary||{}).filter(([d])=>gap(d,today)>=0&&gap(d,today)<=14)),
   recupero:Object.fromEntries(['hrv','sleep','daily'].map(k=>[k,Object.keys(D.garmin?.[k]||{}).sort().slice(-14).map(d=>({d,
@@ -915,9 +929,27 @@ async function readCoachImage(){const f=$('gimage').files[0];if(!f)return null;
  if(f.size>5*1024*1024)throw Error('Foto troppo grande.');
  return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({mime:f.type,data:String(r.result).split(',')[1]});r.onerror=no;r.readAsDataURL(f)})}
 function coachActions(r,task){const box=$('gactions');box.innerHTML='';
- if(task==='piano'&&list(r.plan).length){box.innerHTML='<h3>Osservazioni del coach</h3>'+r.plan.map(p=>
-  '<p>'+esc(p.date)+' · '+esc(p.type)+' · '+esc(p.minutes)+' min<br>'+esc(p.reason)+'</p>').join('')+
-  '<small>Il piano operativo rimane quello del motore locale.</small>'}
+ if(list(r.plan).length){
+  box.innerHTML='<h3>Modifiche al piano</h3>'+r.plan.map(p=>
+   '<p>'+esc(p.date)+' · '+esc(p.type)+' · '+esc(p.reason)+'</p>').join('')+
+   '<button id="gapply">Applica modifiche al piano</button><button class="soft" id="gundo">Annulla ultima modifica</button>';
+  $('gapply').onclick=async()=>{const E=planner(sessions(),status(sessions()).level),next={...(D.gemPlan||{})};let n=0,skip=0;
+   for(const p of r.plan){
+    const e=E.find(x=>x.date===p.date),types=['riposo','recupero','attivazione','facile','soglia','intervalli','sprint','gambe','alta'],
+     gym=p.gym||'',dose=p.dose===1&&['facile','soglia','intervalli','sprint','gambe','alta'].includes(p.type)?1:0;
+    if(!e||e.locked||e.done||eventsFor(p.date).length||!types.includes(p.type)||!['','alta','gambe'].includes(gym)||
+      gym&&!['facile','soglia','intervalli','sprint','attivazione'].includes(p.type)||
+      D.diary?.[today]?.pain?.length&&(!['riposo','recupero','attivazione','facile'].includes(p.type)||gym)){skip++;continue}
+    next[p.date]={type:p.type,gym,dose};n++
+   }
+   if(!n){$('gresult').textContent+='\nNessuna modifica applicabile.';return}
+   await saveMany({gemPlan:next,gemPlanBackup:{...(D.gemPlan||{})}});
+   $('gresult').textContent+='\nModifiche applicate: '+n+(skip?' · ignorate: '+skip:'');
+   $('gapply').disabled=true;
+  };
+  $('gundo').onclick=undoGemPlan;
+  if(task==='piano'&&$('gauto').checked)$('gapply').click();
+ }
  if(task==='pasti'&&list(r.meals).length){box.innerHTML=r.meals.map((m,i)=>'<p>'+esc(m.name)+' · '+esc(m.kcal)+' kcal <button data-mealapply="'+i+'">Aggiungi al diario</button></p>').join('');
   box.onclick=e=>{const i=e.target.dataset.mealapply;if(i==null)return;const m=r.meals[+i];
    if(![m.kcal,m.protein,m.carbs,m.fat].every(x=>Number.isFinite(+x)&&+x>=0))return;
@@ -925,6 +957,11 @@ function coachActions(r,task){const box=$('gactions');box.innerHTML='';
  if(task==='ricette'&&list(r.recipes).length){box.innerHTML=r.recipes.map(m=>'<p><b>'+esc(m.name)+'</b><br>'+esc(list(m.ingredients).join(', '))+'<br>'+esc(m.steps)+'</p>').join('');
   box.innerHTML+='<button id="gsaverec">Salva ricette</button>';
   $('gsaverec').onclick=()=>save('ricette',[...r.recipes.map(m=>({title:m.name,ingredients:m.ingredients,steps:m.steps,k:0,p:0,c:0,f:0})),...list(D.ricette)]);}
+}
+$('gundoglobal').onclick=undoGemPlan;
+async function undoGemPlan(){
+ if(!D.gemPlanBackup){$('gresult').textContent+='\nNessuna modifica da annullare.';return}
+ await saveMany({gemPlan:D.gemPlanBackup,gemPlanBackup:null});$('gresult').textContent+='\nUltima modifica annullata.'
 }
 function plusDate(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return iso(x)}
 $('gsend').onclick=async()=>{const b=$('gsend'),task=$('rk').value,q=$('rq').value.trim(),context=gemContext();

@@ -32,12 +32,12 @@ const AtlasBridge=(()=>{
  async function api(path,method='GET',body=null,raw=false){
   if(!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(cfg.repo||'')||!cfg.token)throw Error('Configura lo scambio in Dati → Mobile.');
   const r=await fetch('https://api.github.com/repos/'+cfg.repo+path,{method,headers:{Authorization:'Bearer '+cfg.token,
-   Accept:raw==='object'?'application/vnd.github.object+json':raw?'application/vnd.github.raw+json':'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
+   Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
    body:body?JSON.stringify(body):undefined,cache:'no-store'});
-  if(!r.ok){const e=Error('GitHub '+r.status+({401:': token sbagliato o scaduto',403:': metti Contents su Read and write',404:': controlla il nome del repository e che il token lo includa'}[r.status]||''));e.code=r.status;throw e}
-  return raw===true?new Uint8Array(await r.arrayBuffer()):r.json()
+  if(!r.ok){const e=Error('GitHub HTTP '+r.status);e.code=r.status;throw e}
+  return raw?new Uint8Array(await r.arrayBuffer()):r.json()
  }
- async function file(n,raw=false){try{const p='/contents/refathlete/'+n;const m=await api(p,'GET',null,'object');return {sha:m.sha,data:raw?await api(p,'GET',null,true):JSON.parse(new TextDecoder().decode(await api(p,'GET',null,true)))}}
+ async function file(n,raw=false){try{const p='/contents/refathlete/'+n;const m=await api(p);return {sha:m.sha,data:raw?await api(p,'GET',null,true):JSON.parse(new TextDecoder().decode(await api(p,'GET',null,true)))}}
   catch(e){if(e.code===404)return {sha:null,data:null};throw e}}
  async function put(n,data,sha){await api('/contents/refathlete/'+n,'PUT',{message:'RefAthlete Mobile',content:b64(utf8.encode(JSON.stringify(data))),...(sha?{sha}:{})})}
  async function sync(){
@@ -96,7 +96,7 @@ const AtlasBridge=(()=>{
   if(update){if(update.clear){cfg={};snap={state:{},plan:[],receipts:{},conflicts:{}};pending=[];conflicts={};rebuild()}
    else {if(cfg.repo&&cfg.repo!==update.repo&&(pending.length||Object.keys(conflicts).length))throw Error('Risolvi prima le modifiche in attesa.');
     if(cfg.repo&&cfg.repo!==update.repo){snap={state:{},plan:[],receipts:{},conflicts:{}};rebuild()}
-    cfg={repo:update.repo.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//,'').replace(/\/+$|\.git$/g,''),token:update.token.trim()||cfg.token||''}}
+    cfg={repo:update.repo.trim(),token:update.token.trim()||cfg.token||''}}
    await persist()
   }
   return {repo:cfg.repo||'',configured:!!cfg.token&&!!cfg.repo,message:msg,pending:pending.length,conflicts:Object.keys(conflicts).length}
@@ -122,7 +122,7 @@ const AtlasBridge=(()=>{
   export:exportFile,workout:async(name,kind,steps)=>{const bytes=atlasFitWorkout(name,kind,steps);
    download(name.replace(/ /g,'_')+'.fit',bytes,'application/octet-stream');return {ok:1}},
   gemini_settings:async()=>({configured:!!snap.features?.gemini,model:'Gemini sul Mac'}),gemini_models:async()=>({error:'Configura Gemini sul Mac.'}),
-  gemini:async(...args)=>remote('gemini',args),
+  gemini:async(...args)=>remote('gemini',args),gemini_reset:async()=>remote('gemini_reset'),
   sync:async()=>{try{return await remote('sync')}catch(e){return {errors:[e.message]}}},
   analysis:async()=>{try{return await remote('analysis')}catch(e){return {errors:[e.message],count:0}}},stop:async()=>({}),status:async()=>({step:'',done:0,total:0}),
   key:async()=>({error:'Configura Garmin sul Mac.'}),notify:async()=>({}),
@@ -134,7 +134,6 @@ const AtlasBridge=(()=>{
 AtlasBridge.ready.then(()=>{const fire=()=>window.dispatchEvent(new Event('pywebviewready'));
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fire,{once:true});else setTimeout(fire,0)
 }).catch(e=>{document.body.textContent='Archivio locale non disponibile: '+e.message});
-
 
 /* Informativa per l'uso personale di RefAthlete Mobile. */
 document.addEventListener('DOMContentLoaded',()=>{
@@ -165,7 +164,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  <p>Quando usi lo scambio, l’app comunica con GitHub per leggere e aggiornare i dati nel repository configurato. La copia può includere piano, serie, peso, frequenza cardiaca, sonno, HRV e altri dati di allenamento e recupero presenti nell’app Mac.</p>
  <p>Il repository privato conserva i dati sui sistemi GitHub. Anche la cronologia dei file può conservarne versioni precedenti. Il sito pubblico e il repository dei dati sono separati.</p>
  <h3>Servizi esterni</h3>
- <p>GitHub ospita il sito e gestisce le richieste di sincronizzazione. Le richieste al Coach Gemini, quando avviate e configurate, vengono inoltrate al Mac per l’elaborazione tramite il servizio Google. Il contenuto inviato dipende dalla richiesta e dal contesto selezionato.</p>
+ <p>GitHub ospita il sito e gestisce le richieste di sincronizzazione. Le richieste al Coach Gemini, quando avviate e configurate, vengono inoltrate al Mac per l’elaborazione tramite il servizio Google. Alla prima richiesta vengono inviate le ultime 30 sedute; in seguito gli aggiornamenti. Google conserva la conversazione per consentire la memoria del Coach. Il contesto aggiuntivo dipende dalla richiesta.</p>
  <p><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Informativa GitHub</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Informativa Google</a></p>
  <h3>Cookie e memoria locale</h3>
  <p>Il componente di scambio usa la memoria locale del browser per conservare i dati e il servizio offline. Questi due file non aggiungono cookie pubblicitari o strumenti di analisi del pubblico. Eventuali servizi aggiunti al resto del sito vanno valutati separatamente.</p>
